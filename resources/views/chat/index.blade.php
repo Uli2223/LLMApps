@@ -19,8 +19,7 @@
             <div class="card-body">
                 <form action="{{ route('chat.sessions.store') }}" method="POST">
                     @csrf
-                    <input type="hidden" name="model"
-                        value="{{ config('services.ollama.default_model') }}">
+@include("chat._persona_select")
 
                     <button type="submit" class="btn btn-primary btn-block w-100 mb-3">
                         <i class="bi bi-plus-circle"></i> Chat Baru
@@ -89,6 +88,7 @@
             <div class="card-body">
                 @if ($activeSession)
 
+                    @include('chat._settings')
                     <div id="chatMessages"
                          class="border rounded p-3 mb-3"
                          style="height: 450px; overflow-y: auto;">
@@ -137,8 +137,7 @@
 
                         <form action="{{ route('chat.sessions.store') }}" method="POST">
                             @csrf
-                            <input type="hidden" name="model"
-                                value="{{ config('services.ollama.default_model') }}">
+@include("chat._persona_select")
                             <button type="submit" class="btn btn-primary">
                                 <i class="bi bi-plus-circle"></i> Mulai Chat
                             </button>
@@ -236,7 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
             messageInput.value = '';
             messageInput.focus();
 
-            const title = document.querySelector('.card-title');
+            const title = document.querySelectorAll('.card-title')[1];
             if (title && data.session_title) {
                 title.textContent = data.session_title;
             }

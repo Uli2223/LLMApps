@@ -787,6 +787,7 @@ return [
         ['type' => 'sidebar-menu-search', 'text' => 'search'],
         ['text' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'bi bi-speedometer2'],
         ['text' => 'AI Chat', 'route' => 'chat.index', 'icon' => 'bi bi-chat-dots'],
+        ['text' => 'Persona / Agent', 'route' => 'personas.index', 'icon' => 'bi bi-robot'],
         ['header' => 'ACCOUNT SETTINGS'],
         ['text' => 'Profile', 'route' => 'profile.edit', 'icon' => 'bi bi-person'],
     ],

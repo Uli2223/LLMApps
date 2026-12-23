@@ -1,0 +1,1 @@
+{"message":"The temperature field must be between 0 and 2. (and 1 more error)","errors":{"temperature":["The temperature field must be between 0 and 2."],"top_p":["The top p field must be between 0 and 1."]}}
