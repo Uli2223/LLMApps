@@ -39,9 +39,14 @@ class ChatController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
+            'message' => ['nullable', 'string', 'max:10000'],
             'model' => ['nullable', 'string', 'max:100'],
             'ai_persona_id' => ['nullable', 'integer', Rule::exists('ai_personas', 'id')->where('user_id', Auth::id())],
         ]);
+
+        if (! empty($data['message'])) {
+            return $this->answerFromDocument($data);
+        }
 
         $query = AiPersona::where('user_id', Auth::id());
 
@@ -62,6 +67,55 @@ class ChatController extends Controller
         ]);
 
         return redirect()->route('chat.index', ['session' => $session->id]);
+    }
+
+    private function answerFromDocument(array $data)
+    {
+        set_time_limit((int) config('services.ollama.timeout', 120) + 30);
+
+        $session = ChatSession::create([
+            'user_id' => Auth::id(),
+            'title' => Str::limit($data['message'], 40),
+            'model' => config('assistant.model'),
+            'ai_persona_id' => $data['ai_persona_id'] ?? null,
+            'system_prompt' => file_get_contents(config('assistant.prompt_path'))
+                ."\n\nDOKUMEN\n".file_get_contents(config('assistant.document_path')),
+            'temperature' => config('assistant.temperature'),
+            'num_ctx' => config('assistant.num_ctx'),
+        ]);
+
+        $session->messages()->create(['role' => 'user', 'content' => $data['message']]);
+
+        $history = $session->messages()->orderBy('id')->get()
+            ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content])
+            ->all();
+
+        array_unshift($history, ['role' => 'system', 'content' => $session->system_prompt]);
+
+        try {
+            $reply = app(OllamaService::class)->chat(
+                $session->model,
+                $history,
+                $session->only(['temperature', 'num_ctx']),
+                'json'
+            );
+
+            $json = json_decode($reply, true);
+
+            if (! is_string($json['jawaban'] ?? null)
+                || ! is_bool($json['sumber_ditemukan'] ?? null)
+                || ! in_array($json['tingkat_keyakinan'] ?? null, ['tinggi', 'sedang', 'rendah'], true)) {
+                throw new RuntimeException('Format JSON dari model tidak sesuai skema: '.$reply);
+            }
+        } catch (RuntimeException $e) {
+            $session->delete();
+
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
+
+        $session->messages()->create(['role' => 'assistant', 'content' => $reply]);
+
+        return response()->json(['session_id' => $session->id, 'raw' => $reply], 201);
     }
 
     public function updateSession(Request $request, ChatSession $chatSession)

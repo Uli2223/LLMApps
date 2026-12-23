@@ -1,0 +1,4 @@
+DOKUMEN CONTOH (FIKTIF) - Kebijakan Transfer Nasabah
+1. Limit transfer harian nasabah reguler adalah Rp50.000.000.
+2. Limit transfer harian nasabah prioritas adalah Rp200.000.000.
+3. Transfer di atas limit harus dilakukan di kantor cabang dengan persetujuan supervisor.

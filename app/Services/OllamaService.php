@@ -32,7 +32,7 @@ class OllamaService
         }
     }
 
-    public function chat(string $model, array $messages, array $options = []): string
+    public function chat(string $model, array $messages, array $options = [], ?string $format = null): string
     {
         $options = array_filter($options, fn ($value) => $value !== null);
 
@@ -43,6 +43,10 @@ class OllamaService
         }
 
         $payload = ['model' => $model, 'messages' => $messages, 'stream' => false];
+
+        if ($format !== null) {
+            $payload['format'] = $format;
+        }
 
         if (! empty($options)) {
             $payload['options'] = $options;
