@@ -52,4 +52,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(ChatSession::class);
     }
+
+    public function aiPersonas(): HasMany
+    {
+        return $this->hasMany(AiPersona::class);
+    }
 }

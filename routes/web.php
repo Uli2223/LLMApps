@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\PersonaController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -23,6 +24,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/chat/sessions', [ChatController::class, 'store'])->name('chat.sessions.store');
     Route::delete('/chat/sessions/{chatSession}', [ChatController::class, 'destroy'])->name('chat.sessions.destroy');
     Route::post('/chat/sessions/{chatSession}/messages', [ChatController::class, 'storeMessage'])->name('chat.messages.store');
+    Route::patch('/chat/sessions/{chatSession}', [ChatController::class, 'updateSession'])->name('chat.sessions.update');
 });
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::resource('personas', PersonaController::class)->except(['show']);
+});
+
 
 require __DIR__.'/auth.php';

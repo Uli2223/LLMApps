@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiPersona;
 use App\Models\ChatSession;
 use App\Services\OllamaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 
 class ChatController extends Controller
@@ -29,21 +31,57 @@ class ChatController extends Controller
         }
 
         $messages = $activeSession ? $activeSession->messages()->orderBy('id')->get() : collect();
+        $personas = AiPersona::where('user_id', Auth::id())->orderBy('name')->get();
 
-        return view('chat.index', compact('sessions', 'activeSession', 'messages', 'models', 'isOnline'));
+        return view('chat.index', compact('sessions', 'activeSession', 'messages', 'models', 'isOnline', 'personas'));
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate(['model' => ['nullable', 'string', 'max:100']]);
+        $data = $request->validate([
+            'model' => ['nullable', 'string', 'max:100'],
+            'ai_persona_id' => ['nullable', 'integer', Rule::exists('ai_personas', 'id')->where('user_id', Auth::id())],
+        ]);
+
+        $query = AiPersona::where('user_id', Auth::id());
+
+        $persona = empty($data['ai_persona_id'])
+            ? $query->where('is_default', true)->first()
+            : $query->find($data['ai_persona_id']);
 
         $session = ChatSession::create([
             'user_id' => Auth::id(),
             'title' => 'New Chat',
-            'model' => $data['model'] ?? config('services.ollama.default_model'),
+            'model' => $data['model'] ?? $persona?->default_model ?? config('services.ollama.default_model'),
+            'ai_persona_id' => $persona?->id,
+            'system_prompt' => $persona?->system_prompt,
+            'temperature' => $persona?->temperature,
+            'top_p' => $persona?->top_p,
+            'num_ctx' => $persona?->num_ctx,
+            'max_tokens' => $persona?->max_tokens,
         ]);
 
         return redirect()->route('chat.index', ['session' => $session->id]);
+    }
+
+    public function updateSession(Request $request, ChatSession $chatSession)
+    {
+        abort_unless($chatSession->user_id === Auth::id(), 403);
+
+        $data = $request->validate([
+            'model' => ['sometimes', 'required', 'string', 'max:100'],
+            'system_prompt' => ['nullable', 'string', 'max:5000'],
+            'temperature' => ['nullable', 'numeric', 'between:0,2'],
+            'top_p' => ['nullable', 'numeric', 'between:0,1'],
+            'num_ctx' => ['nullable', 'integer', 'min:512', 'max:32768'],
+            'max_tokens' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $chatSession->update($data);
+
+        return $request->expectsJson()
+            ? response()->json($chatSession)
+            : redirect()->route('chat.index', ['session' => $chatSession->id]);
     }
 
     public function destroy(ChatSession $chatSession)
@@ -75,8 +113,12 @@ class ChatController extends Controller
             ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content])
             ->all();
 
+        if (filled($chatSession->system_prompt)) {
+            array_unshift($history, ['role' => 'system', 'content' => $chatSession->system_prompt]);
+        }
+
         try {
-            $reply = $ollama->chat($model, $history);
+            $reply = $ollama->chat($model, $history, $chatSession->only(['temperature', 'top_p', 'num_ctx', 'max_tokens']));
         } catch (RuntimeException $e) {
             $userMessage->delete();
 

@@ -32,15 +32,25 @@ class OllamaService
         }
     }
 
-    public function chat(string $model, array $messages): string
+    public function chat(string $model, array $messages, array $options = []): string
     {
+        $options = array_filter($options, fn ($value) => $value !== null);
+
+        // Di Ollama, max_tokens bernama num_predict.
+        if (isset($options['max_tokens'])) {
+            $options['num_predict'] = $options['max_tokens'];
+            unset($options['max_tokens']);
+        }
+
+        $payload = ['model' => $model, 'messages' => $messages, 'stream' => false];
+
+        if (! empty($options)) {
+            $payload['options'] = $options;
+        }
+
         try {
             $response = Http::timeout(config('services.ollama.timeout', 120))
-                ->post($this->url('/api/chat'), [
-                    'model' => $model,
-                    'messages' => $messages,
-                    'stream' => false,
-                ]);
+                ->post($this->url('/api/chat'), $payload);
         } catch (Throwable $e) {
             throw new RuntimeException('Tidak bisa terhubung ke Ollama. Pastikan Ollama sedang berjalan.', 0, $e);
         }
